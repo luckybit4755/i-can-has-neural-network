@@ -4,11 +4,14 @@ const nj = require('../util/njeez');
 const DataBuddy = require('../util/DataBuddy');
 const sprintf = require('sprintf-js').sprintf;
 
+const pino = require( 'pino' );
+
 // based on trask examples
 module.exports = class ToyNN {
 	static ACTIVATION = { relu:'relu', sigmoid:'sigmoid' };
 
 	constructor( shape, activation = ToyNN.ACTIVATION.sigmoid ) {
+		this.logger = pino();
 		this.shape = shape;
 		this.weights = new Array( this.shape.length - 1 ).fill( 0 ).map( (r,i) =>
 			nj.random( this.shape[ i ], this.shape[ i + 1 ] ).multiply( 2 ).subtract( 1 )
@@ -99,7 +102,7 @@ module.exports = class ToyNN {
 			const prior = layers[ l - 1 ];
 
 			error = ( null == error
-				? nj.subtract( labels, layer )
+				? nj.subtract(layer, labels) // copilot sez I should switch...???? labels, layer )
 				: nj.dot( error, this.weights[ l ].T )
 			);
 			if ( !result ) result = nj.std( error );
@@ -127,6 +130,8 @@ module.exports = class ToyNN {
 
 		let output = null;
 		let error =  null;
+
+		console.log( `there are ${epochs} training epochs, batchSize is ${batchSize}, ${trainingData.inputs.length} training examples` );
 		for ( let epoch = 0 ; epoch < epochs ; epoch++ ) {
 
 			// shuffle?
@@ -145,15 +150,13 @@ module.exports = class ToyNN {
 				}
 */
 			}
-/*		
-			if ( !( epoch % tmi ) ) {
-				console.log(sprintf(
-					'average error is %+8.4f'//: %s'
-					, error
-					//, this.weights[0].selection.data.map(w=>sprintf("%+8.4f",w)).join( ', ' ) 
-				));
+
+			if ( true && error ) {
+				if ( !( epoch % tmi ) ) {
+					console.log(sprintf( 'epoch %6d: max error is %+8.4f' , epoch , error ));
+					// %s for this.weights[0].selection.data.map(w=>sprintf("%+8.4f",w)).join( ', ' ) 
+				}
 			}
-*/
 		}
 		return output;
 	}
@@ -174,9 +177,9 @@ module.exports = class ToyNN {
 		const delta = new Array( this.weights.length );
 
 		for ( let i = lastWeightIndex ; i > -1 ; i-- ) {
-            const slope = this.sigmoid_derivative( nj.dot( layers[i], this.weights[i] ) );
+            const slope = this.sigmoid_derivative( layers[i+1] );
 			const error = ( i == lastWeightIndex
-				? nj.subtract( labels, layers[i+1] )
+				? nj.subtract( layers[i+1], labels )
                 : nj.dot(delta[i+1], this.weights[i+1].T)
 			);
 			results = ( null == results ) ? error : results;
@@ -187,10 +190,12 @@ module.exports = class ToyNN {
 
         // update weights
 		for ( let i = 0 ; i <= lastWeightIndex ; i++ ) {
-			const scaled =gradients[i ];// nj.lamda( gradients[i], v => v * learningRate );
-            this.weights[i] = nj.add( this.weights[i], scaled );
+const scaled = nj.lamda( gradients[i], v => v * learningRate );
+            this.weights[i] = nj.subtract( this.weights[i], scaled );
             //this.weights[i] = nj.add( this.weights[i], gradients[i] )
 		}
+
+		return results.selection.data.reduce( (s,v) => Math.abs( v ) > s ? v : s , 0 );
 	}
 	
 	og_backPropagationGradientDescent( labels, layers, learningRate, currentIteration ) {
@@ -205,7 +210,7 @@ module.exports = class ToyNN {
 //console.log( 'wtf', slope );
 //console.log( 'slope', this.stringar( slope ) );
 			const error = ( i == lastWeightIndex 
-				? nj.subtract( labels , layers[i+1] )
+				? nj.subtract( layers[i+1], labels )
 				: nj.dot( delta[i+1], this.weights[i+1].T )
 			)
             delta[i] = nj.multiply( error, slope );
@@ -225,7 +230,7 @@ module.exports = class ToyNN {
 		// update the weights
 		for ( let i = lastWeightIndex ; i > -1 ; i-- ) {
 			const scaled = nj.lamda( gradients[i], v => v * learningRate );
-			this.weights[i] = nj.add( this.weights[i], scaled );//gradients[i] );
+			this.weights[i] = nj.subtract( this.weights[i], scaled );//gradients[i] );
 		}
 
 
