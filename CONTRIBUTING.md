@@ -8,3 +8,7 @@ Thanks for your interest in contributing! Please follow these guidelines:
 - Open a pull request describing the change and reference related issues.
 
 If unsure, open an issue to discuss the change first.
+
+Languages and tooling
+- Prefer Node.js for core library code (ToyNN, trask examples) so tests and CI remain simple.
+- Python or browser demos are fine in `3rd/` or `standalone/` and should include simple README notes describing how to run them.
